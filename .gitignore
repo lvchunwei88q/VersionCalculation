@@ -1,0 +1,20 @@
+# build output
+/dist/
+/vcalc
+/vcalc.exe
+*.exe
+*.test
+
+# local version cache — never committed, by design
+.vcalc/
+VERSION.full
+build/version.h
+
+# editors / OS
+.idea/
+.vs/
+.vscode/
+*.user
+*.suo
+Thumbs.db
+Desktop.ini
