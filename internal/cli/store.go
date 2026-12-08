@@ -98,21 +98,49 @@ func (v Version) Bump(t ChangeType) Version {
 	}
 }
 
-// cacheDir returns the directory holding one file per classified commit.
+// stateDir returns the directory vcalc owns inside .git.
 //
 // It lives inside .git, so it is never tracked, never shows up in git status and
 // needs no .gitignore entry. Losing it only costs re-answering; the versions can
 // always be recomputed from scratch.
-func cacheDir() (string, error) {
+func stateDir() (string, error) {
 	dir, err := gitDir()
 	if err != nil {
 		return "", err
 	}
-	path := filepath.Join(dir, "vcalc", "types")
+	path := filepath.Join(dir, "vcalc")
+	if err := os.MkdirAll(path, 0o755); err != nil {
+		return "", fmt.Errorf("cannot create %s: %w", path, err)
+	}
+	return path, nil
+}
+
+// cacheDir returns the directory holding one file per classified commit.
+func cacheDir() (string, error) {
+	state, err := stateDir()
+	if err != nil {
+		return "", err
+	}
+	path := filepath.Join(state, "types")
 	if err := os.MkdirAll(path, 0o755); err != nil {
 		return "", fmt.Errorf("cannot create cache %s: %w", path, err)
 	}
 	return path, nil
+}
+
+// saveReport stores the last report and the version it ended with, so the result
+// of a run can be read later without asking the questions again.
+func saveReport(state, report string, v Version) (logPath, versionPath string, err error) {
+	logPath = filepath.Join(state, "list.log")
+	versionPath = filepath.Join(state, "v")
+
+	if err := os.WriteFile(logPath, []byte(report), 0o644); err != nil {
+		return "", "", fmt.Errorf("cannot write %s: %w", logPath, err)
+	}
+	if err := os.WriteFile(versionPath, []byte(v.String()+"\n"), 0o644); err != nil {
+		return "", "", fmt.Errorf("cannot write %s: %w", versionPath, err)
+	}
+	return logPath, versionPath, nil
 }
 
 // readType looks up the change type of one commit. One file per commit keeps

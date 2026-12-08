@@ -58,8 +58,10 @@ func runList(args []string, in io.Reader, out io.Writer) int {
 		fmt.Fprintf(out, "\n")
 	}
 
-	// Phase 2: fold the types into versions and print the report.
-	fmt.Fprintf(out, "%-8s  %-12s  %-9s  %s\n", "COMMIT", "VERSION", "TYPE", "SUBJECT")
+	// Phase 2: fold the types into versions, print the report and save a copy of
+	// it next to the cache.
+	var b strings.Builder
+	fmt.Fprintf(&b, "%-8s  %-12s  %-9s  %s\n", "COMMIT", "VERSION", "TYPE", "SUBJECT")
 	for i, c := range commits {
 		label := "base"
 		if i > 0 {
@@ -70,10 +72,22 @@ func runList(args []string, in io.Reader, out io.Writer) int {
 			version = version.Bump(t)
 			label = string(t)
 		}
-		fmt.Fprintf(out, "%-8s  %-12s  %-9s  %s\n", c.Short, version, label, c.Subject)
+		fmt.Fprintf(&b, "%-8s  %-12s  %-9s  %s\n", c.Short, version, label, c.Subject)
 	}
+	fmt.Fprintf(&b, "\n%d commits, latest version %s\n", len(commits), version)
 
-	fmt.Fprintf(out, "\n%d commits, latest version %s\n", len(commits), version)
+	fmt.Fprint(out, b.String())
+
+	state, err := stateDir()
+	if err != nil {
+		return fail(out, err)
+	}
+	logPath, versionPath, err := saveReport(state, b.String(), version)
+	if err != nil {
+		return fail(out, err)
+	}
+	fmt.Fprintf(out, "saved %s\n", logPath)
+	fmt.Fprintf(out, "      %s\n", versionPath)
 	return ExitOK
 }
 

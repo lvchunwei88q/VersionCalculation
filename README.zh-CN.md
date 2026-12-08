@@ -119,7 +119,12 @@ COMMIT    VERSION       TYPE       SUBJECT
 685d20e   0.1.0.1       chore      update README
 
 4 commits, latest version 0.1.0.1
+saved E:\work\myproject\.git\vcalc\list.log
+      E:\work\myproject\.git\vcalc\v
 ```
+
+同样的报表会写进 `.git/vcalc/list.log`，结束时得到的版本号写进 `.git/vcalc/v`——
+里面只有数字，别的什么都没有，构建脚本可以直接读。这两个文件每次运行都会覆盖。
 
 `[2/4]` 是这个提交在历史里的位置，从 1 起算，因此与下面表格的行号一一对应。最老的
 提交永远是 `0.0.0.0`，不会询问。
@@ -171,6 +176,8 @@ vcalc 1.0.0 (go1.27.4 windows/amd64)
 | 数据 | 位置 | 进版本控制吗 |
 | --- | --- | --- |
 | 每个提交的变更类型 | `.git/vcalc/types/<完整 sha>` | **否**，在 `.git` 里 |
+| 上一次运行的报表 | `.git/vcalc/list.log` | **否**，每次覆盖 |
+| 上一次运行的版本号 | `.git/vcalc/v` | **否**，每次覆盖 |
 | 每个提交的版本号 | 不存 | 每次运行重算 |
 | 基线、配置、tag | 不存 | 都不需要 |
 

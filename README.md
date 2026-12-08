@@ -129,7 +129,13 @@ COMMIT    VERSION       TYPE       SUBJECT
 685d20e   0.1.0.1       chore      update README
 
 4 commits, latest version 0.1.0.1
+saved E:\work\myproject\.git\vcalc\list.log
+      E:\work\myproject\.git\vcalc\v
 ```
+
+The same report is written to `.git/vcalc/list.log`, and the version it ended
+with goes to `.git/vcalc/v` — just the number, nothing else, so a build script
+can read it directly. Both files are overwritten on every run.
 
 `[2/4]` is the position of the commit in history, one-based, so it matches the
 row number of the table below. The oldest commit is always `0.0.0.0` and is never
@@ -185,6 +191,8 @@ Aliases are accepted so you can type what feels natural:
 | Data | Lives in | Tracked by git? |
 | --- | --- | --- |
 | Change type per commit | `.git/vcalc/types/<full-sha>` | **no**, inside `.git` |
+| Report of the last run | `.git/vcalc/list.log` | **no**, overwritten each run |
+| Version of the last run | `.git/vcalc/v` | **no**, overwritten each run |
 | Version of each commit | nothing | recomputed on every run |
 | Baseline, configuration, tags | nothing | — none are needed |
 
