@@ -159,11 +159,14 @@ func runList(args []string, in io.Reader, out io.Writer) int {
 	// Phase 1: collect the answers still missing. Nothing is printed as a table
 	// yet, so the questions and the report never interleave.
 	asked := 0
-	for _, c := range commits[1:] { // the oldest commit is the baseline, no type
+	for i, c := range commits {
+		if i == 0 {
+			continue // the oldest commit is the baseline, it takes no type
+		}
 		if _, ok := readType(cache, c.Hash); ok {
 			continue
 		}
-		if _, err := classify(reader, cache, c, out); err != nil {
+		if _, err := classify(reader, cache, c, i+1, len(commits), out); err != nil {
 			return fail(out, err)
 		}
 		asked++
@@ -194,12 +197,15 @@ func runList(args []string, in io.Reader, out io.Writer) int {
 // classify returns the change type of a commit, asking the user when it is not
 // in the cache yet. The answer is stored immediately, so an interrupted run
 // resumes where it stopped and no question is ever asked twice.
-func classify(reader *bufio.Reader, cache string, c commit, out io.Writer) (ChangeType, error) {
+//
+// number is the 1 based position of the commit in history, so the prompt can
+// tell the user how far along the walk is.
+func classify(reader *bufio.Reader, cache string, c commit, number, total int, out io.Writer) (ChangeType, error) {
 	if t, ok := readType(cache, c.Hash); ok {
 		return t, nil
 	}
 
-	t, err := askType(reader, c, out)
+	t, err := askType(reader, c, number, total, out)
 	if err != nil {
 		return "", err
 	}
@@ -211,8 +217,8 @@ func classify(reader *bufio.Reader, cache string, c commit, out io.Writer) (Chan
 
 // askType is the interactive prompt. It re-asks on bad input instead of
 // aborting, and reports a clear error when input runs out (piped stdin, Ctrl-D).
-func askType(reader *bufio.Reader, c commit, out io.Writer) (ChangeType, error) {
-	fmt.Fprintf(out, "\n%s  %s\n", c.Short, c.Subject)
+func askType(reader *bufio.Reader, c commit, number, total int, out io.Writer) (ChangeType, error) {
+	fmt.Fprintf(out, "\n[%d/%d]  %s  %s\n", number, total, c.Short, c.Subject)
 
 	for {
 		fmt.Fprint(out, "  change type  [1]breaking [2]api [3]fix [4]debug [5]chore (default 5): ")
