@@ -74,7 +74,7 @@ func runList(args []string, in io.Reader, out io.Writer) int {
 		}
 		fmt.Fprintf(&b, "%-8s  %-12s  %-9s  %s\n", c.Short, version, label, c.Subject)
 	}
-	fmt.Fprintf(&b, "\n%d commits, latest version %s\n", len(commits), version)
+	fmt.Fprintf(&b, "\n%s, latest version %s\n", count(len(commits), "commit"), version)
 
 	fmt.Fprint(out, b.String())
 

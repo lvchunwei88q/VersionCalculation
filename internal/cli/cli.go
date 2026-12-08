@@ -61,6 +61,14 @@ func usageFail(out io.Writer, err error) int {
 	return ExitUsage
 }
 
+// count formats "1 commit" / "4 commits" without the usual "(s)" noise.
+func count(n int, word string) string {
+	if n == 1 {
+		return fmt.Sprintf("%d %s", n, word)
+	}
+	return fmt.Sprintf("%d %ss", n, word)
+}
+
 // Run is the entry point of the whole CLI. It returns the process exit code
 // instead of calling os.Exit, so it can be tested without spawning a process.
 //

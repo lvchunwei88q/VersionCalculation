@@ -43,19 +43,19 @@ func runInit(args []string, in io.Reader, out io.Writer) int {
 		return fail(out, err)
 	}
 	if len(answers) > 0 {
-		fmt.Fprintf(out, "\nthe cache already holds %d answer(s)\n", len(answers))
+		fmt.Fprintf(out, "\nthe cache already holds %s\n", count(len(answers), "answer"))
 		yes, err := confirm(in, out, "delete them and start over? [y/N] ")
 		if err != nil {
 			return fail(out, err)
 		}
 		if !yes {
-			fmt.Fprintf(out, "keeping %d answer(s)\n", len(answers))
+			fmt.Fprintf(out, "keeping %s\n", count(len(answers), "answer"))
 			return ExitOK
 		}
 		if err := clearCache(cache, answers); err != nil {
 			return fail(out, err)
 		}
-		fmt.Fprintf(out, "deleted %d answer(s)\n", len(answers))
+		fmt.Fprintf(out, "deleted %s\n", count(len(answers), "answer"))
 	}
 
 	fmt.Fprintf(out, "\noldest commit is %s, every later commit bumps it by its change type\n", BaseVersion)

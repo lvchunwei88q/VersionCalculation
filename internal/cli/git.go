@@ -57,6 +57,13 @@ type commit struct {
 
 // commitLog returns every commit reachable from HEAD, oldest first.
 func commitLog() ([]commit, error) {
+	// A repository that has never been committed to has no HEAD at all. That is
+	// a state, not a failure, and git log would report it as a fatal error, so
+	// check first and let the caller produce its own message.
+	if _, err := git("rev-parse", "--verify", "HEAD"); err != nil {
+		return nil, nil
+	}
+
 	// %x00 is a NUL byte: it cannot appear in a sha or a subject, so it is a
 	// safe field separator.
 	out, err := git("log", "--reverse", "--format=%H%x00%h%x00%s")
