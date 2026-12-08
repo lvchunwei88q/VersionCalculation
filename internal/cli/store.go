@@ -10,7 +10,7 @@ import (
 
 // DefaultVersion is what `vcalc init` writes into VERSION. It is the version of
 // the first commit; every later commit bumps it by its change type.
-const DefaultVersion = "0.1.0.0"
+const DefaultVersion = "0.0.0.1"
 
 // ChangeType is a human decision, never something vcalc guesses.
 type ChangeType string
