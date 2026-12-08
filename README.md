@@ -146,6 +146,29 @@ The prompt accepts a number `1`–`5`, a type name, or any alias. Empty input me
 immediately, so an interrupted run resumes where it stopped — no question is ever
 asked twice.
 
+### `vcalc write [--file NAME]`
+
+Copies the version from the last `list` run into a file in the repository root.
+It is named `VERSION` unless you say otherwise.
+
+```console
+$ vcalc write
+wrote E:\work\myproject\VERSION (0.1.0.1)
+
+$ vcalc write --file version.txt
+wrote E:\work\myproject\version.txt (0.1.0.1)
+```
+
+- It reads `.git/vcalc/v`, so `list` has to have run at least once. Otherwise it
+  fails with "no version computed yet".
+- `--file` is relative to the repository root; absolute paths are rejected, so a
+  typo can never scatter files outside the project.
+- The file is written only when you ask. Whether to commit it is your call — for
+  a released build it is usually worth committing, so the number is visible to
+  anyone who only reads the tree.
+- It is a one-way export. vcalc never reads that file back; the version stays a
+  function of history.
+
 ### `vcalc version` — `-v`, `--version`
 
 Prints the version of the tool itself, not of the project:
@@ -193,6 +216,7 @@ Aliases are accepted so you can type what feels natural:
 | Change type per commit | `.git/vcalc/types/<full-sha>` | **no**, inside `.git` |
 | Report of the last run | `.git/vcalc/list.log` | **no**, overwritten each run |
 | Version of the last run | `.git/vcalc/v` | **no**, overwritten each run |
+| Exported version | the file `vcalc write` created, `VERSION` by default | your call |
 | Version of each commit | nothing | recomputed on every run |
 | Baseline, configuration, tags | nothing | — none are needed |
 
@@ -226,7 +250,6 @@ history.
 ## Roadmap
 
 - `show` — print the version of `HEAD` alone, one line, for build scripts
-- `write` — emit the computed version into a file you choose, e.g. a header
 - tag support — treat `v1.2.3` tags as an additional anchor, with `--tag-pattern`
 - range and branch filtering instead of the whole of `HEAD`
 - `export` / `import` — move the local cache between machines

@@ -9,6 +9,7 @@
 //	cli.go    dispatch, exit codes, usage text
 //	init.go   the init command
 //	list.go   the list command and the interactive prompt
+//	write.go  the write command, the only one that touches the working tree
 //	git.go    the git child process layer
 //	store.go  change types, the version type, the cache on disk
 package cli
@@ -37,6 +38,8 @@ const usage = `vcalc - derive a software version from git history
 usage:
   vcalc init             create the cache directory, asking before it clears it
   vcalc list             print every commit with its version
+  vcalc write            copy the last computed version into ./VERSION
+  vcalc write --file X   ... into ./X instead
   vcalc version          print version information
   vcalc help             print this message
 
@@ -74,6 +77,8 @@ func Run(args []string, in io.Reader, out io.Writer) int {
 		return runInit(args[1:], in, out)
 	case "list":
 		return runList(args[1:], in, out)
+	case "write":
+		return runWrite(args[1:], out)
 	case "version", "-v", "--version":
 		fmt.Fprintf(out, "vcalc %s (%s %s/%s)\n", ToolVersion, runtime.Version(), runtime.GOOS, runtime.GOARCH)
 		return ExitOK

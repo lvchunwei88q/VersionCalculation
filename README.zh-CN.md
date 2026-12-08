@@ -133,6 +133,26 @@ saved E:\work\myproject\.git\vcalc\list.log
 退出。每答一个就立刻写盘，所以中途中断后重跑会从断点继续——同一个提交永远不会问
 第二遍。
 
+### `vcalc write [--file NAME]`
+
+把上一次 `list` 算出的版本号写进项目根目录的一个文件里。默认文件名是 `VERSION`，
+也可以自己指定。
+
+```console
+$ vcalc write
+wrote E:\work\myproject\VERSION (0.1.0.1)
+
+$ vcalc write --file version.txt
+wrote E:\work\myproject\version.txt (0.1.0.1)
+```
+
+- 它读的是 `.git/vcalc/v`，所以 `list` 至少得跑过一次；否则报错“no version
+  computed yet”。
+- `--file` 是相对仓库根目录的路径，绝对路径会被拒绝，避免手滑把文件写到项目外面。
+- 只有你调用时才写。这个文件要不要提交由你决定——发布构建通常值得提交，这样只看
+  目录内容的人也能知道版本号。
+- 它是单向导出。vcalc 不会把这个文件读回来，版本号始终是历史的函数。
+
 ### `vcalc version` — `-v`、`--version`
 
 打印工具自身的版本，不是被测项目的版本：
@@ -178,6 +198,7 @@ vcalc 1.0.0 (go1.27.4 windows/amd64)
 | 每个提交的变更类型 | `.git/vcalc/types/<完整 sha>` | **否**，在 `.git` 里 |
 | 上一次运行的报表 | `.git/vcalc/list.log` | **否**，每次覆盖 |
 | 上一次运行的版本号 | `.git/vcalc/v` | **否**，每次覆盖 |
+| 导出的版本文件 | `vcalc write` 生成的那个文件，默认 `VERSION` | 由你决定 |
 | 每个提交的版本号 | 不存 | 每次运行重算 |
 | 基线、配置、tag | 不存 | 都不需要 |
 
@@ -206,7 +227,6 @@ vcalc 1.0.0 (go1.27.4 windows/amd64)
 ## 路线图
 
 - `show` —— 只算 `HEAD` 一个版本，一行输出，供构建脚本消费
-- `write` —— 把算出的版本写进你指定的文件，例如 C++ 的头文件
 - tag 支持 —— 把 `v1.2.3` 这类 tag 当作额外的锚点，配 `--tag-pattern`
 - 区间与分支过滤，取代现在的全 `HEAD` 扫描
 - `export` / `import` —— 在机器之间搬运本地缓存

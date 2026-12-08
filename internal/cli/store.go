@@ -143,6 +143,16 @@ func saveReport(state, report string, v Version) (logPath, versionPath string, e
 	return logPath, versionPath, nil
 }
 
+// currentVersion reads the version left behind by the last successful list run.
+func currentVersion(state string) (Version, error) {
+	path := filepath.Join(state, "v")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return Version{}, fmt.Errorf("no version computed yet, run `vcalc list` first")
+	}
+	return ParseVersion(string(b))
+}
+
 // readType looks up the change type of one commit. One file per commit keeps
 // the cache merge friendly if it is ever synced between machines.
 func readType(dir, hash string) (ChangeType, bool) {
