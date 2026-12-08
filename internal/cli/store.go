@@ -8,9 +8,11 @@ import (
 	"strings"
 )
 
-// DefaultVersion is what `vcalc init` writes into VERSION. It is the version of
-// the first commit; every later commit bumps it by its change type.
-const DefaultVersion = "0.0.0.1"
+// BaseVersion is the version of the oldest commit. History starts at zero:
+// there is no file to read, no baseline to configure and nothing to keep in
+// sync. The version of any commit is therefore fully determined by the change
+// types of the commits before it.
+var BaseVersion = Version{}
 
 // ChangeType is a human decision, never something vcalc guesses.
 type ChangeType string
@@ -94,15 +96,6 @@ func (v Version) Bump(t ChangeType) Version {
 	default: // debug, chore
 		return Version{Major: v.Major, Minor: v.Minor, Patch: v.Patch, Build: v.Build + 1}
 	}
-}
-
-// readVersion loads the baseline from VERSION.
-func readVersion(path string) (Version, error) {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return Version{}, fmt.Errorf("%s not found, run `vcalc init` first", path)
-	}
-	return ParseVersion(string(b))
 }
 
 // cacheDir returns the directory holding one file per classified commit.

@@ -1,7 +1,8 @@
 # vcalc
 
 Derive a software version from git history — locally, from a single binary, with
-no dependencies and no changes to the repository it inspects.
+no dependencies, no configuration file and no changes to the repository it
+inspects.
 
 [中文文档](README.zh-CN.md)
 
@@ -16,8 +17,12 @@ the convention drifts, the numbers stop meaning anything.
 
 `vcalc` never guesses. The change type of a commit is a decision a human makes,
 once, and the tool remembers it. Everything else is arithmetic: the version of a
-commit is a pure function of the `VERSION` baseline plus the change types of the
-commits before it. Any machine, any clone, any time — same answer.
+commit is a pure function of its position in history and the change types of the
+commits before it.
+
+History starts at **0.0.0.0**. There is no baseline file, no config, no tag
+required — the same commit yields the same version on any machine, in any clone,
+at any time.
 
 ## Requirements
 
@@ -40,7 +45,7 @@ go build -trimpath -ldflags "-s -w" -o vcalc ./cmd/vcalc
 
 `-trimpath` strips local paths from the binary, `-s -w` drops the symbol table
 and debug info. The result is one static file with no runtime dependencies —
-copy it anywhere and it runs. (About 2.0 MB on windows/amd64.) (About 2.0 MB on windows/amd64.)
+copy it anywhere and it runs. (About 2.0 MB on windows/amd64.)
 
 Install into `$GOBIN` instead:
 
@@ -63,22 +68,23 @@ $env:GOOS="linux"; $env:GOARCH="amd64"; go build -o vcalc-linux ./cmd/vcalc
 
 `cd` into the repository you want to version, then:
 
-### `vcalc init [--force]`
+### `vcalc init`
 
-Creates the baseline and the cache directory. Run it once per repository.
+Creates the cache directory inside `.git` and touches nothing else. Run it once
+per repository.
 
 ```console
 $ vcalc init
 initialised E:/work/myproject
-  VERSION  E:\work\myproject\VERSION  (0.1.0.0)
-  cache    E:\work\myproject\.git\vcalc\types
+  cache  E:\work\myproject\.git\vcalc\types
 
+oldest commit is 0.0.0.0, every later commit bumps it by its change type
 next: vcalc list
 ```
 
-`VERSION` is a plain text file holding one version, `0.1.0.0`. **Commit it** —
-it is the baseline every other version is derived from. If it already exists,
-`init` refuses; `--force` overwrites it.
+No file is created, none is read. `list` would create that directory on demand
+anyway; `init` exists so the setup step is explicit and you can see where the
+answers are kept.
 
 ### `vcalc list`
 
@@ -98,16 +104,16 @@ $ vcalc list
   change type  [1]breaking [2]api [3]fix [4]debug [5]chore (default 5):
 
 COMMIT    VERSION       TYPE       SUBJECT
-30fea81   0.1.0.0       base       initial commit
-22c00b2   0.1.1.0       fix        add parser for version strings
-259bc47   0.2.0.0       api        fix crash on empty tag
-685d20e   0.2.0.1       chore      update README
+30fea81   0.0.0.0       base       initial commit
+22c00b2   0.0.1.0       fix        add parser for version strings
+259bc47   0.1.0.0       api        fix crash on empty tag
+685d20e   0.1.0.1       chore      update README
 
-4 commits, latest version 0.2.0.1
+4 commits, latest version 0.1.0.1
 ```
 
 `[2/4]` is the position of the commit in history, one-based, so it matches the
-row number of the table below. The oldest commit is the baseline and is never
+row number of the table below. The oldest commit is always `0.0.0.0` and is never
 asked about.
 
 The prompt accepts a number `1`–`5`, a type name, or any alias. Empty input means
@@ -134,13 +140,16 @@ Versions have four segments, `MAJOR.MINOR.PATCH.BUILD`. Four rather than SemVer'
 three because ordinary work — a debug build, a docs tweak — still needs to move
 the number, and it must not look like a release.
 
+The oldest commit is `0.0.0.0`. Every later commit applies its own rule to the
+version of the commit before it:
+
 | Change type | Rule | Example |
 | --- | --- | --- |
-| `breaking` | `MAJOR + 1`, rest reset | `0.2.0.1` → `1.0.0.0` |
-| `api` | `MINOR + 1`, rest reset | `0.2.0.1` → `0.3.0.0` |
-| `fix` | `PATCH + 1`, build reset | `0.2.0.1` → `0.2.1.0` |
-| `debug` | `BUILD + 1` | `0.2.0.1` → `0.2.0.2` |
-| `chore` | `BUILD + 1` | `0.2.0.1` → `0.2.0.2` |
+| `breaking` | `MAJOR + 1`, rest reset | `0.1.0.1` → `1.0.0.0` |
+| `api` | `MINOR + 1`, rest reset | `0.1.0.1` → `0.2.0.0` |
+| `fix` | `PATCH + 1`, build reset | `0.1.0.1` → `0.1.1.0` |
+| `debug` | `BUILD + 1` | `0.1.0.1` → `0.1.0.2` |
+| `chore` | `BUILD + 1` | `0.1.0.1` → `0.1.0.2` |
 
 Aliases are accepted so you can type what feels natural:
 
@@ -156,14 +165,15 @@ Aliases are accepted so you can type what feels natural:
 
 | Data | Lives in | Tracked by git? |
 | --- | --- | --- |
-| Baseline version | `VERSION` | yes — commit it |
 | Change type per commit | `.git/vcalc/types/<full-sha>` | **no**, inside `.git` |
 | Version of each commit | nothing | recomputed on every run |
+| Baseline, configuration, tags | nothing | — none are needed |
 
-The cache is one file per commit, named after the full sha, containing a single
-word. That keeps it merge friendly if you ever sync it between machines, and it
-means the cache directory can be deleted at any time — you only lose the answers,
-never the versions themselves.
+That one directory is the entire state. The cache is one file per commit, named
+after the full sha, containing a single word — which keeps it merge friendly if
+you ever sync it between machines. It can be deleted at any time: you only lose
+the answers, never the versions themselves, because they are recomputed from
+history.
 
 ## Caveats
 
@@ -183,15 +193,14 @@ never the versions themselves.
 | Code | Meaning |
 | --- | --- |
 | `0` | success |
-| `1` | runtime failure (not a git repository, missing `VERSION`, …) |
+| `1` | runtime failure (not a git repository, no commits, …) |
 | `2` | usage error (unknown command, unexpected argument, bad flag) |
 
 ## Roadmap
 
 - `show` — print the version of `HEAD` alone, one line, for build scripts
-- `write` — write the computed version back to `VERSION` or a header file
-- `bump` — move the `VERSION` baseline by a change type
-- tag support — treat `v1.2.3` tags as a baseline, with `--tag-pattern`
+- `write` — emit the computed version into a file you choose, e.g. a header
+- tag support — treat `v1.2.3` tags as an additional anchor, with `--tag-pattern`
 - range and branch filtering instead of the whole of `HEAD`
 - `export` / `import` — move the local cache between machines
 - `--json` output

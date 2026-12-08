@@ -10,8 +10,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 	"runtime"
 	"strings"
 )
@@ -32,13 +30,14 @@ const ToolVersion = "1.0.0"
 const usage = `vcalc - derive a software version from git history
 
 usage:
-  vcalc init [--force]   initialise version calculation for this repository
+  vcalc init             create the local cache directory inside .git
   vcalc list             print every commit with its version
   vcalc version          print version information
   vcalc help             print this message
 
-The change type of a commit is never guessed: ` + "`list`" + ` asks you once per commit
-and remembers the answer inside .git/vcalc/types.
+No file is read and nothing is configured: the oldest commit is 0.0.0.0 and each
+later commit bumps it by its change type. ` + "`list`" + ` asks you once per commit what
+that type was and remembers the answer inside .git/vcalc/types.
 `
 
 // Run is the entry point of the whole CLI. It returns the process exit code
@@ -82,11 +81,15 @@ func usageFail(out io.Writer, err error) int {
 	return ExitUsage
 }
 
-// runInit writes the baseline VERSION file and creates the cache directory.
+// runInit creates the local cache directory inside .git and nothing else.
+//
+// It writes no file and reads no file: there is no baseline to declare, because
+// history starts at zero. The directory is created on demand anyway, so init is
+// a convenience that makes the setup step explicit and shows where the answers
+// are kept.
 func runInit(args []string, out io.Writer) int {
 	fs := flag.NewFlagSet("init", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	force := fs.Bool("force", false, "overwrite an existing VERSION file")
 	if err := fs.Parse(args); err != nil {
 		return usageFail(out, err)
 	}
@@ -99,31 +102,23 @@ func runInit(args []string, out io.Writer) int {
 		return fail(out, err)
 	}
 
-	versionPath := filepath.Join(root, "VERSION")
-	if _, err := os.Stat(versionPath); err == nil && !*force {
-		return fail(out, fmt.Errorf("%s already exists, use --force to overwrite it", versionPath))
-	}
-	if err := os.WriteFile(versionPath, []byte(DefaultVersion+"\n"), 0o644); err != nil {
-		return fail(out, fmt.Errorf("cannot write %s: %w", versionPath, err))
-	}
-
 	cache, err := cacheDir()
 	if err != nil {
 		return fail(out, err)
 	}
 
 	fmt.Fprintf(out, "initialised %s\n", root)
-	fmt.Fprintf(out, "  VERSION  %s  (%s)\n", versionPath, DefaultVersion)
-	fmt.Fprintf(out, "  cache    %s\n", cache)
-	fmt.Fprintf(out, "\nnext: vcalc list\n")
+	fmt.Fprintf(out, "  cache  %s\n", cache)
+	fmt.Fprintf(out, "\noldest commit is %s, every later commit bumps it by its change type\n", BaseVersion)
+	fmt.Fprintf(out, "next: vcalc list\n")
 	return ExitOK
 }
 
 // runList prints every commit with the version it would have.
 //
-// The version is a fold over the history: the oldest commit gets the VERSION
-// baseline, and each later commit bumps it by its change type. So the answer for
-// a commit depends only on the commits before it, which is what makes it stable.
+// The version is a fold over the history: the oldest commit gets BaseVersion,
+// and each later commit bumps it by its change type. So the answer for a commit
+// depends only on the commits before it, which is what makes it stable.
 func runList(args []string, in io.Reader, out io.Writer) int {
 	fs := flag.NewFlagSet("list", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -134,14 +129,6 @@ func runList(args []string, in io.Reader, out io.Writer) int {
 		return usageFail(out, fmt.Errorf("list takes no arguments, got %q", fs.Arg(0)))
 	}
 
-	root, err := repoRoot()
-	if err != nil {
-		return fail(out, err)
-	}
-	version, err := readVersion(filepath.Join(root, "VERSION"))
-	if err != nil {
-		return fail(out, err)
-	}
 	cache, err := cacheDir()
 	if err != nil {
 		return fail(out, err)
@@ -153,6 +140,8 @@ func runList(args []string, in io.Reader, out io.Writer) int {
 	if len(commits) == 0 {
 		return fail(out, fmt.Errorf("this repository has no commits yet"))
 	}
+
+	version := BaseVersion
 
 	reader := bufio.NewReader(in)
 
