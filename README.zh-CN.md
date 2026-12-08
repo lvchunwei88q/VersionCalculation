@@ -64,7 +64,7 @@ $env:GOOS="linux"; $env:GOARCH="amd64"; go build -o vcalc-linux ./cmd/vcalc
 
 ### `vcalc init`
 
-只在 `.git` 下建缓存目录，别的什么都不碰。每个仓库跑一次。
+在 `.git` 下建缓存目录，别的什么都不碰。每个仓库跑一次。
 
 ```console
 $ vcalc init
@@ -77,6 +77,24 @@ next: vcalc list
 
 不创建任何文件，也不读任何文件。那个目录 `list` 首次运行时也会自动建出来；`init`
 的存在只是为了让准备步骤显式化，并让你看见答案存在哪里。
+
+如果缓存里已经有答案，`init` 会先问一句再删：
+
+```console
+$ vcalc init
+initialised E:/work/myproject
+  cache  E:\work\myproject\.git\vcalc\types
+
+the cache already holds 3 answer(s)
+delete them and start over? [y/N] y
+deleted 3 answer(s)
+
+oldest commit is 0.0.0.0, every later commit bumps it by its change type
+next: vcalc list
+```
+
+只有明确输入 `y`（或 `yes`）才删除。空行、`n`、输入结束都按「不删」处理——这些
+答案是本工具里唯一无法重算的东西，所以默认必须落在安全的一边。
 
 ### `vcalc list`
 

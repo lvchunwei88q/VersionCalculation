@@ -86,6 +86,25 @@ No file is created, none is read. `list` would create that directory on demand
 anyway; `init` exists so the setup step is explicit and you can see where the
 answers are kept.
 
+If the cache already holds answers, `init` asks before discarding them:
+
+```console
+$ vcalc init
+initialised E:/work/myproject
+  cache  E:\work\myproject\.git\vcalc\types
+
+the cache already holds 3 answer(s)
+delete them and start over? [y/N] y
+deleted 3 answer(s)
+
+oldest commit is 0.0.0.0, every later commit bumps it by its change type
+next: vcalc list
+```
+
+Only an explicit `y` (or `yes`) deletes. An empty line, `n`, or input running out
+keeps everything — the answers are the one thing in this tool that cannot be
+recomputed, so the safe answer is the default.
+
 ### `vcalc list`
 
 Walks every commit reachable from `HEAD`, oldest first, and prints the version
