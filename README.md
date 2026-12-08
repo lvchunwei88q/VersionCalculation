@@ -47,6 +47,9 @@ go build -trimpath -ldflags "-s -w" -o vcalc ./cmd/vcalc
 and debug info. The result is one static file with no runtime dependencies —
 copy it anywhere and it runs. (About 2.0 MB on windows/amd64.)
 
+The `VERSION` file is embedded into the binary (see [Versioning vcalc
+itself](#versioning-vcalc-itself)), so rebuild after changing it.
+
 Install into `$GOBIN` instead:
 
 ```bash
@@ -171,12 +174,18 @@ wrote E:\work\myproject\version.txt (0.1.0.1)
 
 ### `vcalc version` — `-v`, `--version`
 
-Prints the version of the tool itself, not of the project:
+Prints the version of the tool itself, not of the project in the current
+directory:
 
 ```console
 $ vcalc version
-vcalc 1.0.0 (go1.27.4 windows/amd64)
+vcalc 1.6.1.0 (go1.27.4 windows/amd64)
 ```
+
+The number is not written into the source. `VERSION` is compiled into the binary
+with `go:embed` (see `version.go` at the module root), so a build reports what the
+file said at build time no matter which directory the binary runs from. Changing
+`VERSION` takes effect on the next build.
 
 ### `vcalc help` — `-h`, `--help`
 
@@ -225,6 +234,23 @@ after the full sha, containing a single word — which keeps it merge friendly i
 you ever sync it between machines. It can be deleted at any time: you only lose
 the answers, never the versions themselves, because they are recomputed from
 history.
+
+## Versioning vcalc itself
+
+This repository is its own first customer. `VERSION` here is produced by
+`vcalc write`, and the same file is compiled into the binary through `go:embed`,
+so `vcalc version` reports the version vcalc computed for vcalc.
+
+The loop is:
+
+```bash
+vcalc list      # compute, answering any new commits
+vcalc write     # VERSION now holds the current version
+go build ...    # the new number is now inside the binary
+```
+
+That is also why `VERSION` is committed: it is the release number of the tool,
+not a cache.
 
 ## Caveats
 

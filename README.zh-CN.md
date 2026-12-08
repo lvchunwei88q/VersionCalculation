@@ -41,6 +41,9 @@ go build -trimpath -ldflags "-s -w" -o vcalc ./cmd/vcalc
 `-trimpath` 把本地路径从二进制里抹掉，`-s -w` 去掉符号表和调试信息。产物是一个
 静态文件，没有运行时依赖——拷到任何地方都能直接跑（windows/amd64 上约 2.0 MB）。
 
+`VERSION` 文件是被嵌入进二进制的（见[给 vcalc 自己算版本](#给-vcalc-自己算版本)），
+改了它要重新构建才生效。
+
 也可以装进 `$GOBIN`：
 
 ```bash
@@ -155,12 +158,16 @@ wrote E:\work\myproject\version.txt (0.1.0.1)
 
 ### `vcalc version` — `-v`、`--version`
 
-打印工具自身的版本，不是被测项目的版本：
+打印工具自身的版本，不是当前目录所在项目的版本：
 
 ```console
 $ vcalc version
-vcalc 1.0.0 (go1.27.4 windows/amd64)
+vcalc 1.6.1.0 (go1.27.4 windows/amd64)
 ```
+
+这个数字没有写死在源码里。`VERSION` 通过 `go:embed` 被编译进二进制（见模块根目录
+的 `version.go`），所以无论你在哪个目录运行，程序报的都是构建那一刻文件里的值。
+改了 `VERSION` 要在下一次构建时才生效。
 
 ### `vcalc help` — `-h`、`--help`
 
@@ -205,6 +212,22 @@ vcalc 1.0.0 (go1.27.4 windows/amd64)
 那一个目录就是全部状态。缓存是「一个提交一个文件」，文件名就是完整 sha，内容只有
 一个单词——这样以后要把缓存同步到别的机器，合并时不会冲突。它随时可以删：丢的只是
 答案，版本号本身永远能从历史重算出来。
+
+## 给 vcalc 自己算版本
+
+这个仓库是自己的第一个用户。这里的 `VERSION` 由 `vcalc write` 生成，同一个文件又
+通过 `go:embed` 被编进二进制，所以 `vcalc version` 报出来的，就是 vcalc 给自己算出
+来的版本号。
+
+循环是这样：
+
+```bash
+vcalc list      # 计算，顺便回答新提交的类型
+vcalc write     # VERSION 现在是当前版本
+go build ...    # 新数字已经进了二进制
+```
+
+这也是 `VERSION` 需要提交的原因：它是这个工具的发布号，不是缓存。
 
 ## 需要注意
 

@@ -18,6 +18,9 @@ import (
 	"fmt"
 	"io"
 	"runtime"
+	"strings"
+
+	"vcalc"
 )
 
 // Exit codes. 0 and 1 are the usual success/failure pair, 2 is reserved for
@@ -28,10 +31,21 @@ const (
 	ExitUsage   = 2
 )
 
-// ToolVersion is vcalc's own version, not the version of the project it inspects.
+// ToolVersion is vcalc's own version, taken from the VERSION file of this
+// project at build time (see version.go at the module root).
+//
 // It cannot be called Version: a package shares one namespace, and Version is
-// already the four part type defined in store.go.
-const ToolVersion = "1.0.0"
+// already the four part type defined in store.go. It also cannot be a constant
+// any more, because it now comes from an embedded file rather than the source.
+var ToolVersion = toolVersion()
+
+func toolVersion() string {
+	v := strings.TrimSpace(vcalc.VERSION)
+	if v == "" {
+		return "unknown"
+	}
+	return v
+}
 
 const usage = `vcalc - derive a software version from git history
 
