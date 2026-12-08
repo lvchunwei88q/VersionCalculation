@@ -1,95 +1,201 @@
 # vcalc
 
-A Git-driven version computation tool that runs locally and never modifies the
-repository it inspects.
+Derive a software version from git history — locally, from a single binary, with
+no dependencies and no changes to the repository it inspects.
 
-Given any repository, `vcalc` derives a version string from the nearest release
-tag, the commit distance and the short SHA — no commit message parsing, no
-boilerplate files, no changes to the project being measured.
+[中文文档](README.zh-CN.md)
+
+**Status: early development.** `init` and `list` work. Nothing else exists yet;
+see [Roadmap](#roadmap).
 
 ## Why
 
-Most version-derivation tools depend on commit messages (Conventional Commits).
-That works only as long as every message is well formed; once the convention
-breaks, the numbers stop meaning anything.
+Most version tools read commit messages (Conventional Commits) and infer what a
+commit meant. That works exactly as long as every message is well formed — once
+the convention drifts, the numbers stop meaning anything.
 
-`vcalc` treats the commit message as the **weakest** signal. The version of a
-commit is a pure function of `nearest tag + commit distance + sha`, so the same
-commit yields the same version on any machine, in any clone, at any time.
+`vcalc` never guesses. The change type of a commit is a decision a human makes,
+once, and the tool remembers it. Everything else is arithmetic: the version of a
+commit is a pure function of the `VERSION` baseline plus the change types of the
+commits before it. Any machine, any clone, any time — same answer.
 
-## Design
+## Requirements
 
-| Signal | Rebuildable? | Where it lives |
-| --- | --- | --- |
-| Base version (`VERSION`) | yes, human-declared | committed |
-| Change type (breaking / api / bug) | **no** — human judgement | committed (trailer or notes) |
-| Per-commit version string | yes, computed | never stored |
-| Current computed result | yes | generated, git-ignored |
+- Go 1.21 or newer (developed against 1.27)
+- `git` on `PATH`
+- The directory you run it in must be inside a git repository
 
-A tag marks a release point. Every other commit is positional, expressed as
-`1.4.2+build.7.gabc1234`.
+## Build
 
-## Planned CLI
+```bash
+git clone <this repo> VersionCalculation
+cd VersionCalculation
 
-```text
-vcalc show                 # print the full version of HEAD
-vcalc --write              # same, and write ./VERSION
-vcalc bump --type api      # 0.3.5.20 -> 0.4.0.0
-vcalc check                # report unannotated / malformed / contradictory records
-vcalc export | import      # dump or restore the local cache
+# Windows
+go build -trimpath -ldflags "-s -w" -o vcalc.exe ./cmd/vcalc
+
+# Linux / macOS
+go build -trimpath -ldflags "-s -w" -o vcalc ./cmd/vcalc
 ```
 
-## Status
+`-trimpath` strips local paths from the binary, `-s -w` drops the symbol table
+and debug info. The result is one static file with no runtime dependencies —
+copy it anywhere and it runs. (About 2.0 MB on windows/amd64.) (About 2.0 MB on windows/amd64.)
 
-Design stage. No code yet.
+Install into `$GOBIN` instead:
+
+```bash
+go install ./cmd/vcalc
+```
+
+Cross-compile from any host:
+
+```bash
+# bash
+GOOS=linux   GOARCH=amd64 go build -o vcalc-linux   ./cmd/vcalc
+GOOS=darwin  GOARCH=arm64 go build -o vcalc-macos   ./cmd/vcalc
+
+# PowerShell
+$env:GOOS="linux"; $env:GOARCH="amd64"; go build -o vcalc-linux ./cmd/vcalc
+```
+
+## Usage
+
+`cd` into the repository you want to version, then:
+
+### `vcalc init [--force]`
+
+Creates the baseline and the cache directory. Run it once per repository.
+
+```console
+$ vcalc init
+initialised E:/work/myproject
+  VERSION  E:\work\myproject\VERSION  (0.1.0.0)
+  cache    E:\work\myproject\.git\vcalc\types
+
+next: vcalc list
+```
+
+`VERSION` is a plain text file holding one version, `0.1.0.0`. **Commit it** —
+it is the baseline every other version is derived from. If it already exists,
+`init` refuses; `--force` overwrites it.
+
+### `vcalc list`
+
+Walks every commit reachable from `HEAD`, oldest first, and prints the version
+each one would carry. Commits that have not been classified yet are asked about
+on the spot.
+
+```console
+$ vcalc list
+[2/4]  22c00b2  add parser for version strings
+  change type  [1]breaking [2]api [3]fix [4]debug [5]chore (default 5): 3
+
+[3/4]  259bc47  fix crash on empty tag
+  change type  [1]breaking [2]api [3]fix [4]debug [5]chore (default 5): 2
+
+[4/4]  685d20e  update README
+  change type  [1]breaking [2]api [3]fix [4]debug [5]chore (default 5):
+
+COMMIT    VERSION       TYPE       SUBJECT
+30fea81   0.1.0.0       base       initial commit
+22c00b2   0.1.1.0       fix        add parser for version strings
+259bc47   0.2.0.0       api        fix crash on empty tag
+685d20e   0.2.0.1       chore      update README
+
+4 commits, latest version 0.2.0.1
+```
+
+`[2/4]` is the position of the commit in history, one-based, so it matches the
+row number of the table below. The oldest commit is the baseline and is never
+asked about.
+
+The prompt accepts a number `1`–`5`, a type name, or any alias. Empty input means
+`chore`. Wrong input re-asks instead of aborting. Each answer is written to disk
+immediately, so an interrupted run resumes where it stopped — no question is ever
+asked twice.
+
+### `vcalc version` — `-v`, `--version`
+
+Prints the version of the tool itself, not of the project:
+
+```console
+$ vcalc version
+vcalc 1.0.0 (go1.27.4 windows/amd64)
+```
+
+### `vcalc help` — `-h`, `--help`
+
+Prints usage. Running `vcalc` with no arguments does the same.
+
+## Version rules
+
+Versions have four segments, `MAJOR.MINOR.PATCH.BUILD`. Four rather than SemVer's
+three because ordinary work — a debug build, a docs tweak — still needs to move
+the number, and it must not look like a release.
+
+| Change type | Rule | Example |
+| --- | --- | --- |
+| `breaking` | `MAJOR + 1`, rest reset | `0.2.0.1` → `1.0.0.0` |
+| `api` | `MINOR + 1`, rest reset | `0.2.0.1` → `0.3.0.0` |
+| `fix` | `PATCH + 1`, build reset | `0.2.0.1` → `0.2.1.0` |
+| `debug` | `BUILD + 1` | `0.2.0.1` → `0.2.0.2` |
+| `chore` | `BUILD + 1` | `0.2.0.1` → `0.2.0.2` |
+
+Aliases are accepted so you can type what feels natural:
+
+| Type | Also accepted as |
+| --- | --- |
+| `breaking` | `major`, `break` |
+| `api` | `feat`, `feature`, `minor` |
+| `fix` | `bug`, `bugfix`, `hotfix`, `patch` |
+| `debug` | — |
+| `chore` | `docs`, `doc`, `refactor`, `test`, `ci`, `build`, `style` |
+
+## What is stored where
+
+| Data | Lives in | Tracked by git? |
+| --- | --- | --- |
+| Baseline version | `VERSION` | yes — commit it |
+| Change type per commit | `.git/vcalc/types/<full-sha>` | **no**, inside `.git` |
+| Version of each commit | nothing | recomputed on every run |
+
+The cache is one file per commit, named after the full sha, containing a single
+word. That keeps it merge friendly if you ever sync it between machines, and it
+means the cache directory can be deleted at any time — you only lose the answers,
+never the versions themselves.
+
+## Caveats
+
+- **Rewriting history costs answers.** `rebase`, `commit --amend` and
+  `cherry-pick` produce new shas, so those commits are treated as new and asked
+  about again.
+- **Inserting a commit shifts everything after it.** Versions are a fold over
+  history, so a commit added in the middle moves every later version up one step.
+  Do not rewrite history inside a range you have already released.
+- The report covers commits reachable from `HEAD` only. Branches are measured
+  separately, each against its own history.
+- Classification is required for every commit except the oldest. There is no
+  "skip" answer by design — a silently guessed type is worse than a slow run.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | success |
+| `1` | runtime failure (not a git repository, missing `VERSION`, …) |
+| `2` | usage error (unknown command, unexpected argument, bad flag) |
+
+## Roadmap
+
+- `show` — print the version of `HEAD` alone, one line, for build scripts
+- `write` — write the computed version back to `VERSION` or a header file
+- `bump` — move the `VERSION` baseline by a change type
+- tag support — treat `v1.2.3` tags as a baseline, with `--tag-pattern`
+- range and branch filtering instead of the whole of `HEAD`
+- `export` / `import` — move the local cache between machines
+- `--json` output
 
 ## License
 
-MIT
-
----
-
-# vcalc（中文）
-
-一个由 Git 驱动的版本号计算工具，完全本地运行，不修改它所检查的仓库。
-
-给定任意仓库，`vcalc` 从最近的发布 tag、提交距离和短 SHA 推导出版本串——
-不解析提交信息，不要求额外文件，不改动被测项目。
-
-## 为什么
-
-现有的版本推导工具大多依赖提交信息（Conventional Commits）。这套约定只在
-每条消息都规范时有效，一旦格式被破坏，算出来的数字就不再有意义。
-
-`vcalc` 把提交信息视为**最弱**的信号。一个提交的版本号是
-`最近 tag + 提交距离 + sha` 的纯函数，因此同一个提交在任何机器、任何克隆、
-任何时间都会得到同一个结果。
-
-## 设计
-
-| 数据 | 能否重建 | 存放位置 |
-| --- | --- | --- |
-| 基线版本（`VERSION`） | 能，人工声明 | 提交 |
-| 变更类型（breaking / api / bug） | **不能**，人工判断 | 必须提交（trailer 或 notes） |
-| 各提交的版本串 | 能，可计算 | 不存 |
-| 当前计算结果 | 能 | 生成物，git 忽略 |
-
-tag 标记发布点。其余提交是位置性的，表示为 `1.4.2+build.7.gabc1234`。
-
-## 计划中的命令
-
-```text
-vcalc show                 # 打印 HEAD 的完整版本串
-vcalc --write              # 同上，并写入 ./VERSION
-vcalc bump --type api      # 0.3.5.20 -> 0.4.0.0
-vcalc check                # 报告未标注 / 格式非法 / 与 diff 矛盾的记录
-vcalc export | import      # 导出或恢复本地缓存
-```
-
-## 状态
-
-设计阶段，尚无代码。
-
-## 许可证
-
-MIT
+MIT. See [LICENSE](LICENSE).
