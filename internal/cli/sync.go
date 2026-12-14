@@ -380,22 +380,36 @@ func runSync(args []string, out io.Writer) int {
 	// An existing branch whose contents already match needs no commit; a branch
 	// that never existed does, even when there is nothing to record yet.
 	changed := previous == "" || len(merged) != len(remote)
-	if !changed {
-		fmt.Fprintf(out, "%s already matches the store\n", branch)
-		return ExitOK
+	if changed {
+		if err := commitTypes(dir, branch, merged, previous); err != nil {
+			return fail(out, err)
+		}
 	}
 
-	if err := commitTypes(dir, branch, merged, previous); err != nil {
-		return fail(out, err)
-	}
-
+	// Push even when nothing changed.
+	//
+	// The mirror keeps no record of what the store actually holds: a branch that
+	// failed to push on an earlier run still sits in the mirror looking current.
+	// Comparing contents alone would then report "already matches" while the
+	// store holds nothing at all — which is exactly what happens when the very
+	// first push of a new branch fails. Pushing a branch that is already there
+	// costs one round trip and git answers that there is nothing to do.
 	if err := pushBranch(dir, branch); err != nil {
-		fmt.Fprintf(out, "vcalc: push failed: %v\n", err)
-		fmt.Fprintf(out, "\nThe commit is in the local mirror, run sync again to retry.\n  %s\n", dir)
+		if changed {
+			fmt.Fprintf(out, "vcalc: push failed: %v\n", err)
+			fmt.Fprintf(out, "\nThe commit is in the local mirror, run sync again to retry.\n  %s\n", dir)
+		} else {
+			fmt.Fprintf(out, "vcalc: push failed: %v\n", err)
+			fmt.Fprintf(out, "\nThe answers did not change, so nothing was lost; only the check failed.\n")
+		}
 		return ExitFailure
 	}
 
-	fmt.Fprintf(out, "pushed %s with %s\n", branch, count(len(merged), "commit"))
+	if changed {
+		fmt.Fprintf(out, "pushed %s with %s\n", branch, count(len(merged), "commit"))
+	} else {
+		fmt.Fprintf(out, "%s already matches the store\n", branch)
+	}
 	fmt.Fprintf(out, "mirror: %s\n", dir)
 	return ExitOK
 }
