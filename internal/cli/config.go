@@ -8,13 +8,13 @@ import (
 	"strings"
 )
 
-// configName is the file vcalc writes next to its own executable.
+// configName is the file vcalc keeps in the user's config directory.
 //
-// Next to the executable rather than in %APPDATA%: vcalc is a single file tool
-// people drop in a toolbox directory, and a config that travels with the binary
-// is easier to reason about than a hidden directory per user. The cost is that
-// the directory has to be writable, which an install under Program Files is not;
-// the error message in that case names the path so it is obvious what failed.
+// It used to sit next to the executable so that a copied binary carried its
+// settings along. That holds only while the binary lives in a writable folder:
+// put vcalc.exe in E:\Sdk or Program Files and `vcalc store` cannot write at
+// all. The config directory is writable for the current user by construction,
+// and one file per user is what every other tool of this shape does.
 const configName = "vcalc.conf"
 
 // configHeader is written above the keys. It is also the reason the file should
@@ -25,19 +25,19 @@ const configHeader = `# vcalc config, written by ` + "`vcalc store <url>`" + `
 # Do not commit it and do not edit it by hand.
 `
 
-// configPath returns the config file belonging to this executable.
+// configPath returns the config file for the current user:
+// %AppData%\vcalc\vcalc.conf on Windows, $XDG_CONFIG_HOME/vcalc/vcalc.conf
+// (usually ~/.config) elsewhere.
+//
+// os.UserConfigDir is what makes the location portable: it resolves to the
+// platform's own notion of "per user settings", including the roaming profile
+// on Windows, so the file follows the user between machines that share one.
 func configPath() (string, error) {
-	exe, err := os.Executable()
+	root, err := os.UserConfigDir()
 	if err != nil {
-		return "", fmt.Errorf("cannot locate the vcalc executable: %w", err)
+		return "", fmt.Errorf("cannot locate a config directory: %w", err)
 	}
-	// Resolve a symlinked or shimmed install so every invocation agrees on one
-	// file, instead of writing next to the link in one case and the target in
-	// another.
-	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
-		exe = resolved
-	}
-	return filepath.Join(filepath.Dir(exe), configName), nil
+	return filepath.Join(root, "vcalc", configName), nil
 }
 
 // loadStore returns the configured store URL, or "" when none is set.
@@ -90,6 +90,12 @@ func saveStore(url string) (string, error) {
 	path, err := configPath()
 	if err != nil {
 		return "", err
+	}
+
+	// The config directory does not exist until something creates it. vcalc
+	// cannot rely on another tool having made it first.
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return "", fmt.Errorf("cannot create %s: %w", filepath.Dir(path), err)
 	}
 
 	content := configHeader + "\nstore = " + url + "\n"
