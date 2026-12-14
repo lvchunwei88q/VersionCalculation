@@ -10,6 +10,9 @@
 VERSION.full
 build/version.h
 
+# store address, written by `vcalc store` next to the executable
+vcalc.conf
+
 # editors / OS
 .idea/
 .vs/

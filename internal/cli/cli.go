@@ -7,6 +7,7 @@
 // Files in this package:
 //
 //	cli.go    dispatch, exit codes, usage text
+//	config.go the vcalc.conf file next to the executable
 //	init.go   the init command
 //	list.go   the list command and the interactive prompt
 //	write.go  the write command, the only one that touches the working tree
@@ -50,6 +51,8 @@ func toolVersion() string {
 const usage = `vcalc - derive a software version from git history
 
 usage:
+  vcalc store            print the configured store repository
+  vcalc store <url>      remember a store repository (written to vcalc.conf)
   vcalc init             create the cache directory, asking before it clears it
   vcalc list             print every commit with its version
   vcalc write            copy the last computed version into ./VERSION
@@ -57,9 +60,12 @@ usage:
   vcalc version          print version information
   vcalc help             print this message
 
-No file is read and nothing is configured: the oldest commit is 0.0.0.0 and each
-later commit bumps it by its change type. ` + "`list`" + ` asks you once per commit what
-that type was and remembers the answer inside .git/vcalc/types.
+The oldest commit is 0.0.0.0 and each later commit bumps it by its change type.
+` + "`list`" + ` asks you once per commit what that type was and remembers the answer
+inside .git/vcalc/types.
+
+` + "`store`" + ` only records an address for now: vcalc.conf is written next to the
+vcalc executable, and nothing reads it until a store aware command exists.
 `
 
 // fail prints an error the way the rest of the toolchain does and returns the
@@ -95,6 +101,8 @@ func Run(args []string, in io.Reader, out io.Writer) int {
 	}
 
 	switch args[0] {
+	case "store":
+		return runStore(args[1:], out)
 	case "init":
 		return runInit(args[1:], in, out)
 	case "list":
