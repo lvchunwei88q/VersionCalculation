@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"fmt"
+	"io"
 	"os/exec"
 	"strings"
 )
@@ -11,7 +12,24 @@ import (
 // Every git call in vcalc goes through here, so there is exactly one place that
 // knows how to start a child process.
 func git(args ...string) (string, error) {
+	return gitIn("", nil, args...)
+}
+
+// gitIn runs git in dir. An empty dir means the current directory, which is
+// what the commands that inspect the managed repository want. The store mirror
+// is a separate repository, so it always passes its own path.
+//
+// stdin may be nil. It exists for the one plumbing command that reads a stream
+// (mktree), and keeping it here means there is still a single child process
+// helper rather than a second copy with its own error handling.
+func gitIn(dir string, stdin io.Reader, args ...string) (string, error) {
 	cmd := exec.Command("git", args...)
+	if dir != "" {
+		cmd.Dir = dir
+	}
+	if stdin != nil {
+		cmd.Stdin = stdin
+	}
 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

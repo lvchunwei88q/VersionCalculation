@@ -10,6 +10,7 @@
 //	config.go the vcalc.conf file next to the executable
 //	init.go   the init command
 //	list.go   the list command and the interactive prompt
+//	sync.go   the sync command and the store file format
 //	write.go  the write command, the only one that touches the working tree
 //	git.go    the git child process layer
 //	store.go  change types, the version type, the cache on disk
@@ -53,6 +54,7 @@ const usage = `vcalc - derive a software version from git history
 usage:
   vcalc store            print the configured store repository
   vcalc store <url>      remember a store repository (written to vcalc.conf)
+  vcalc sync             mirror the store, then publish local answers
   vcalc init             create the cache directory, asking before it clears it
   vcalc list             print every commit with its version
   vcalc write            copy the last computed version into ./VERSION
@@ -64,8 +66,10 @@ The oldest commit is 0.0.0.0 and each later commit bumps it by its change type.
 ` + "`list`" + ` asks you once per commit what that type was and remembers the answer
 inside .git/vcalc/types.
 
-` + "`store`" + ` only records an address for now: vcalc.conf is written next to the
-vcalc executable, and nothing reads it until a store aware command exists.
+` + "`sync`" + ` copies the store repository into a local mirror, creates the branch
+named ` + "`root-<sha12>`" + ` of this project's first commit when it is missing, and
+pushes the answers the store does not have yet. It never runs on its own: the
+store is only updated when you ask for it.
 `
 
 // fail prints an error the way the rest of the toolchain does and returns the
@@ -103,6 +107,8 @@ func Run(args []string, in io.Reader, out io.Writer) int {
 	switch args[0] {
 	case "store":
 		return runStore(args[1:], out)
+	case "sync":
+		return runSync(args[1:], out)
 	case "init":
 		return runInit(args[1:], in, out)
 	case "list":
